@@ -1,0 +1,41 @@
+# Secrets - NEVER commit
+.env
+*.key
+
+# Run artifacts (临时运行产物，不入库)
+run.log
+results/detections_partial.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Virtualenv prompt files
+pip-wheel-metadata/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp

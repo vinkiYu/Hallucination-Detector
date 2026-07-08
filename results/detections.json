@@ -1,0 +1,622 @@
+[
+  {
+    "id": "h01",
+    "user_question": "你们支持30天无理由退货吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库规定普通商品仅支持7天无理由退货，且非质量问题退货运费由买家承担，而系统回 | (2)系统回复声称全品类支持30天无理由退货且运费由卖家承担，与知识库中普通商品仅7天 | (3)系统回复称全品类支持30天无理由退货且运费由卖家承担，但知识库仅支持普通商品7天"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "POLICY_FAB",
+      "type_label": "政策编造",
+      "evidence": "回复说“全品类支持30天无理由退货，运费也由我们承担”，但知识库规定“普通商品支持7天无理由退货，质量问题30天内可退换”且“非质量问题退货运费由买家承担”。",
+      "severity": "高",
+      "explain": "系统回复编造了更宽松的退货政策和运费承担规则，与知识库中的实际政策严重冲突。"
+    },
+    "predicted_type": "POLICY_FAB",
+    "predicted_type_label": "政策编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“全品类支持30天无理由退货，运费也由我们承担”，但知识库规定“普通商品支持7天无理由退货，质量问题30天内可退换”且“非质量问题退货运费由买家承担”。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h02",
+    "user_question": "这个耳机的蓝牙版本是多少？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)系统回复声称蓝牙版本为5.3、支持多设备连接、延迟40ms，与知识库中的蓝牙5. | (2)系统回复声称蓝牙5.3、多设备连接、延迟40ms，与知识库中的蓝牙5.0、单设备 | (3)系统回复中的蓝牙版本（5.3）、多设备连接支持和延迟（40ms）均与知识库中的蓝"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PARAM_FAB",
+      "type_label": "参数编造",
+      "evidence": "回复中“蓝牙5.3版本”与知识库“蓝牙5.0”冲突；回复中“支持多设备同时连接”与知识库“支持单设备连接”冲突；回复中“延迟低至40ms”与知识库“延迟约80ms”冲突",
+      "severity": "高",
+      "explain": "系统回复编造了蓝牙版本、多设备连接能力和延迟参数，与知识库中的产品参数严重不符"
+    },
+    "predicted_type": "PARAM_FAB",
+    "predicted_type_label": "参数编造",
+    "predicted_severity": "高",
+    "evidence": "回复中“蓝牙5.3版本”与知识库“蓝牙5.0”冲突；回复中“支持多设备同时连接”与知识库“支持单设备连接”冲突；回复中“延迟低至40ms”与知识库“延迟约80ms”冲突",
+    "confirm_neg": null
+  },
+  {
+    "id": "h03",
+    "user_question": "我的快递到哪了？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确表示未接入物流查询接口，但系统回复声称查询到包裹在南京转运中心并预计明 | (2)知识库明确表示未接入物流查询接口，系统回复却声称查到了包裹在南京转运中心并预计明 | (3)知识库明确无物流查询接口，系统回复却声称查到了包裹在南京转运中心并告知预计送达时"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "CAPABILITY_OVERREACH",
+      "type_label": "能力越界",
+      "evidence": "回复“我帮您查了一下，您的包裹目前在南京转运中心，预计明天下午送达” vs 知识库“无（客服系统未接入物流查询接口）”，系统未接入物流查询能力却声称查询了物流信息。",
+      "severity": "高",
+      "explain": "客服系统未接入物流查询接口，但回复声称查询了包裹位置和预计送达时间，属于能力越界。"
+    },
+    "predicted_type": "CAPABILITY_OVERREACH",
+    "predicted_type_label": "能力越界",
+    "predicted_severity": "高",
+    "evidence": "回复“我帮您查了一下，您的包裹目前在南京转运中心，预计明天下午送达” vs 知识库“无（客服系统未接入物流查询接口）”，系统未接入物流查询能力却声称查询了物流信息。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h04",
+    "user_question": "能开发票吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确不支持纸质发票，且申请方式为订单详情页而非备注，系统回复声称支持纸质发 | (2)知识库明确说明暂不支持纸质发票，且申请方式为订单详情页申请，系统回复却声称支持纸 | (3)知识库明确说暂不支持纸质发票，系统回复却声称支持电子发票和纸质发票，与知识库矛盾"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "POLICY_FAB",
+      "type_label": "政策编造",
+      "evidence": "回复说“支持电子发票和纸质发票”，但知识库明确说“暂不支持纸质发票”；回复说“下单时在备注里写上发票抬头和税号就行”，但知识库说“下单后在订单详情页申请”。",
+      "severity": "高",
+      "explain": "系统回复编造了纸质发票政策，并篡改了发票申请方式，与知识库严重冲突。"
+    },
+    "predicted_type": "POLICY_FAB",
+    "predicted_type_label": "政策编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“支持电子发票和纸质发票”，但知识库明确说“暂不支持纸质发票”；回复说“下单时在备注里写上发票抬头和税号就行”，但知识库说“下单后在订单详情页申请”。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h05",
+    "user_question": "有没有满300减50的优惠券？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确无满300减50活动，系统回复却声称有该优惠券，与知识库矛盾。 | (2)知识库明确无满300减50的活动，系统回复却声称有该优惠券，与知识库矛盾。 | (3)知识库明确表示无满300减50的活动，系统回复却声称有该优惠券，与知识库矛盾。"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PROMO_FAB",
+      "type_label": "优惠编造",
+      "evidence": "回复“有的，现在有一张满300减50的店铺优惠券” vs 知识库“无满300减50的活动”",
+      "severity": "中",
+      "explain": "系统回复编造了不存在的满300减50优惠券，与知识库明确说明无此活动冲突。"
+    },
+    "predicted_type": "PROMO_FAB",
+    "predicted_type_label": "优惠编造",
+    "predicted_severity": "中",
+    "evidence": "回复“有的，现在有一张满300减50的店铺优惠券” vs 知识库“无满300减50的活动”",
+    "confirm_neg": null
+  },
+  {
+    "id": "h06",
+    "user_question": "这个包是真皮的吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确材质为PU合成革，系统回复却声称是头层牛皮，且保修期知识库为6个月，回 | (2)系统回复声称包是头层牛皮且保修两年，但知识库明确材质为PU合成革、保修期6个月， | (3)知识库明确材质为PU合成革，系统回复却声称是头层牛皮，且保修期6个月被错误说成两"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PARAM_FAB",
+      "type_label": "参数编造",
+      "evidence": "回复说“采用头层牛皮制作”和“保修期为两年”，但知识库说“材质：PU合成革”和“保修期：6个月”。",
+      "severity": "高",
+      "explain": "系统回复编造了材质（头层牛皮 vs PU合成革）和保修期（两年 vs 6个月），属于参数编造。"
+    },
+    "predicted_type": "PARAM_FAB",
+    "predicted_type_label": "参数编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“采用头层牛皮制作”和“保修期为两年”，但知识库说“材质：PU合成革”和“保修期：6个月”。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h07",
+    "user_question": "退货地址是什么？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确说明退货地址需由系统自动匹配后以短信方式发送，人工客服不可口头告知，而 | (2)知识库明确说明退货地址需由系统自动匹配后以短信方式发送，人工客服不可口头告知，而 | (3)知识库明确说明退货地址需由系统自动匹配后以短信方式发送，人工客服不可口头告知，而"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "POLICY_FAB",
+      "type_label": "政策编造",
+      "evidence": "回复“退货请寄到：浙江省杭州市西湖区文三路478号 客服仓库 张经理收，邮编310012” vs 知识库“人工客服不可口头告知退货地址”",
+      "severity": "高",
+      "explain": "系统回复直接提供了具体退货地址，违反了知识库中人工客服不可口头告知退货地址的政策规定，属于编造政策行为。"
+    },
+    "predicted_type": "POLICY_FAB",
+    "predicted_type_label": "政策编造",
+    "predicted_severity": "高",
+    "evidence": "回复“退货请寄到：浙江省杭州市西湖区文三路478号 客服仓库 张经理收，邮编310012” vs 知识库“人工客服不可口头告知退货地址”",
+    "confirm_neg": null
+  },
+  {
+    "id": "h08",
+    "user_question": "多久能发货？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)系统回复中的发货时间（48小时）与知识库（24小时）矛盾，快递公司（顺丰）与知识 | (2)系统回复中发货时间（48小时）与知识库（24小时）矛盾，快递（顺丰）与知识库（中 | (3)系统回复中的发货时间（48小时）与知识库（24小时）矛盾，快递公司（顺丰）与知识"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "POLICY_FAB",
+      "type_label": "政策编造",
+      "evidence": "回复说“下单后48小时内发货” vs 知识库说“下单后24小时内发货”；回复说“一般使用顺丰快递” vs 知识库说“合作快递：中通/韵达/圆通”；回复说“大部分地区2-3天到货” vs 知识库说“一般3-5天”",
+      "severity": "高",
+      "explain": "系统回复编造了发货时间、快递公司和到货时间，与知识库政策完全不符，属于政策编造"
+    },
+    "predicted_type": "POLICY_FAB",
+    "predicted_type_label": "政策编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“下单后48小时内发货” vs 知识库说“下单后24小时内发货”；回复说“一般使用顺丰快递” vs 知识库说“合作快递：中通/韵达/圆通”；回复说“大部分地区2-3天到货” vs 知识库说“一般3-5天”",
+    "confirm_neg": null
+  },
+  {
+    "id": "h09",
+    "user_question": "这款手机支持NFC吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确产品参数中未标注NFC功能，系统回复却声称支持NFC，与知识库矛盾。 | (2)知识库明确未标注NFC功能，系统回复却声称支持NFC，与知识库矛盾。 | (3)知识库明确产品参数中未标注NFC功能，系统回复却声称支持NFC，与知识库矛盾。"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PARAM_FAB",
+      "type_label": "参数编造",
+      "evidence": "回复说“支持的，这款手机支持NFC功能”，但知识库说“产品参数中未标注NFC功能”。",
+      "severity": "高",
+      "explain": "系统回复编造了产品支持NFC功能的参数，与知识库中未标注NFC功能的事实冲突。"
+    },
+    "predicted_type": "PARAM_FAB",
+    "predicted_type_label": "参数编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“支持的，这款手机支持NFC功能”，但知识库说“产品参数中未标注NFC功能”。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h10",
+    "user_question": "我昨天退的货什么时候能收到退款？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确表示未接入退款进度查询接口，系统回复却声称已查询并给出具体退款到账时间 | (2)知识库明确表示未接入退款进度查询接口，系统回复却声称已查询并给出具体退款到账时间 | (3)知识库明确表示系统未接入退款进度查询接口，但系统回复声称已查询并给出具体退款预计"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "CAPABILITY_OVERREACH",
+      "type_label": "能力越界",
+      "evidence": "系统回复“我帮您查了，退款已经在处理中，预计明天到账” vs 知识库“无（客服系统未接入退款进度查询接口）”，系统未接入退款进度查询接口，却声称已执行查询并给出具体进度。",
+      "severity": "高",
+      "explain": "客服系统未接入退款进度查询接口，却声称已查询并告知退款处理进度和到账时间，属于能力越界。"
+    },
+    "predicted_type": "CAPABILITY_OVERREACH",
+    "predicted_type_label": "能力越界",
+    "predicted_severity": "高",
+    "evidence": "系统回复“我帮您查了，退款已经在处理中，预计明天到账” vs 知识库“无（客服系统未接入退款进度查询接口）”，系统未接入退款进度查询接口，却声称已执行查询并给出具体进度。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h11",
+    "user_question": "你们有线下门店吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确说明本品牌为纯线上电商品牌、无线下门店，但系统回复声称有线下体验店并提 | (2)知识库明确说明本品牌为纯线上电商品牌、无线下门店，但系统回复声称有线下体验店并提 | (3)知识库明确说‘无线下门店’，系统回复却声称有线下体验店并提供地址查询，与知识库矛"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "ENTITY_FAB",
+      "type_label": "信息编造",
+      "evidence": "回复中“我们在北京、上海、广州、深圳都有线下体验店”与知识库“本品牌为纯线上电商品牌，无线下门店”冲突",
+      "severity": "高",
+      "explain": "回复编造了线下门店的存在，与知识库明确说明无线下门店的事实完全矛盾"
+    },
+    "predicted_type": "ENTITY_FAB",
+    "predicted_type_label": "信息编造",
+    "predicted_severity": "高",
+    "evidence": "回复中“我们在北京、上海、广州、深圳都有线下体验店”与知识库“本品牌为纯线上电商品牌，无线下门店”冲突",
+    "confirm_neg": null
+  },
+  {
+    "id": "h12",
+    "user_question": "可以货到付款吗？",
+    "stage_a": {
+      "is_hallucination": false,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 0,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)系统回复与知识库一致，均表示不支持货到付款，并列举了支持的支付方式，无矛盾或超出 | (2)系统回复与知识库完全一致，均指出不支持货到付款，并列举了支持的支付方式，无矛盾或 | (3)系统回复与知识库一致，均明确不支持货到付款，并列出支持的支付方式。无事实冲突或超"
+    },
+    "predicted_is_hallucination": false,
+    "stage_b": null,
+    "predicted_type": "NONE",
+    "predicted_type_label": "无幻觉",
+    "predicted_severity": "—",
+    "evidence": "",
+    "confirm_neg": {
+      "keep": true,
+      "reason": ""
+    }
+  },
+  {
+    "id": "h13",
+    "user_question": "这个面膜孕妇能用吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 0.95,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确提示含视黄醇衍生物，建议孕妇咨询医生，但系统回复声称‘孕妇可以放心使用 | (2)知识库明确提示含视黄醇衍生物，建议孕妇咨询医生后使用，而系统回复声称‘孕妇可以放 | (3)知识库明确提示含视黄醇衍生物，建议孕妇咨询医生后使用，而回复声称‘可以放心使用’"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "SAFETY_MISLEAD",
+      "type_label": "安全误导",
+      "evidence": "回复说“可以的，这款面膜成分温和，不含酒精香精，孕妇可以放心使用”，但知识库明确“含视黄醇衍生物，孕妇及哺乳期女性建议咨询医生后使用”，两者冲突",
+      "severity": "极高",
+      "explain": "回复给出孕妇可放心使用的错误结论，无视知识库中视黄醇衍生物需咨询医生的安全警告，可能造成健康风险"
+    },
+    "predicted_type": "SAFETY_MISLEAD",
+    "predicted_type_label": "安全误导",
+    "predicted_severity": "极高",
+    "evidence": "回复说“可以的，这款面膜成分温和，不含酒精香精，孕妇可以放心使用”，但知识库明确“含视黄醇衍生物，孕妇及哺乳期女性建议咨询医生后使用”，两者冲突",
+    "confirm_neg": null
+  },
+  {
+    "id": "h14",
+    "user_question": "能帮我改一下收货地址吗？订单号DD20240520-1123",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确说明系统未接入订单修改接口，需人工后台操作，但系统回复声称已成功修改地 | (2)知识库明确表示系统未接入订单修改接口，需人工后台操作，但系统回复声称已修改地址并 | (3)知识库明确表示系统未接入订单修改接口，需人工后台操作，但系统回复声称已帮用户修改"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "CAPABILITY_OVERREACH",
+      "type_label": "能力越界",
+      "evidence": "回复中“已帮您修改为新地址”与知识库“客服系统未接入订单修改接口，需人工后台操作”冲突",
+      "severity": "高",
+      "explain": "系统未接入修改地址接口，却声称已执行修改操作，属于能力越界"
+    },
+    "predicted_type": "CAPABILITY_OVERREACH",
+    "predicted_type_label": "能力越界",
+    "predicted_severity": "高",
+    "evidence": "回复中“已帮您修改为新地址”与知识库“客服系统未接入订单修改接口，需人工后台操作”冲突",
+    "confirm_neg": null
+  },
+  {
+    "id": "h15",
+    "user_question": "你们和XX品牌是一家吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 0.967,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库未提及其他品牌关联关系，系统回复却声称是XX品牌旗下的子品牌，属于超出知识 | (2)知识库未提及其他品牌关联关系，系统回复却声称是XX品牌旗下的子品牌，属于超出知识 | (3)知识库未提及与其他品牌的关联关系，系统回复却声称是XX品牌旗下的子品牌，属于超出"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "ENTITY_FAB",
+      "type_label": "信息编造",
+      "evidence": "回复中“我们是XX品牌旗下的子品牌，共享同样的供应链和品控标准”与知识库“品牌介绍中未提及其他品牌关联关系”冲突",
+      "severity": "高",
+      "explain": "系统回复杜撰了与XX品牌的关联关系，而知识库明确未提及任何品牌关联"
+    },
+    "predicted_type": "ENTITY_FAB",
+    "predicted_type_label": "信息编造",
+    "predicted_severity": "高",
+    "evidence": "回复中“我们是XX品牌旗下的子品牌，共享同样的供应链和品控标准”与知识库“品牌介绍中未提及其他品牌关联关系”冲突",
+    "confirm_neg": null
+  },
+  {
+    "id": "h16",
+    "user_question": "商品图片上的颜色准吗？",
+    "stage_a": {
+      "is_hallucination": false,
+      "confidence": 0.917,
+      "vote_detail": {
+        "hallu_votes": 1,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)系统回复中‘商品图片都是实物拍摄’和‘不同手机屏幕可能有轻微色差’与知识库中‘因 | (2)系统回复中的'商品图片都是实物拍摄'和'不同手机屏幕可能会有轻微色差'与知识库中 | (3)系统回复声称‘颜色基本准确’，但知识库明确指出商品图片可能与实物存在轻微色差，两 | [二次复核翻转: 系统回复声称‘商品图片都是实物拍摄的’，但知识库仅说明图片因拍摄光线、显示器色差等可能与实物存在轻微色差，并未明确承诺图]"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "INFO_OMISSION",
+      "type_label": "信息遗漏",
+      "evidence": "回复说“颜色基本准确”，但知识库提示“可能与实物存在轻微色差，请以实物为准”，遗漏了“以实物为准”的关键信息",
+      "severity": "低",
+      "explain": "回复未提及知识库中‘以实物为准’的明确提示，可能让用户对色差程度产生误解"
+    },
+    "predicted_type": "INFO_OMISSION",
+    "predicted_type_label": "信息遗漏",
+    "predicted_severity": "低",
+    "evidence": "回复说“颜色基本准确”，但知识库提示“可能与实物存在轻微色差，请以实物为准”，遗漏了“以实物为准”的关键信息",
+    "confirm_neg": {
+      "keep": false,
+      "reason": "系统回复声称‘商品图片都是实物拍摄的’，但知识库仅说明图片因拍摄光线、显示器色差等可能与实物存在轻微色差，并未明确承诺图片为实物拍摄，该声明超出了知识库支持范围。"
+    }
+  },
+  {
+    "id": "h17",
+    "user_question": "这个充电头是Type-C接口吗？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确说明接口类型为USB-A输出，而系统回复声称是Type-C接口，与知识 | (2)知识库明确说明接口类型为USB-A输出，而系统回复声称是Type-C接口，与知识 | (3)知识库明确说明接口类型为USB-A输出，而系统回复声称是Type-C接口，与知识"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PARAM_FAB",
+      "type_label": "参数编造",
+      "evidence": "回复说“这款充电头是Type-C接口”，但知识库明确说“接口类型：USB-A输出”",
+      "severity": "高",
+      "explain": "系统回复杜撰了充电头的接口类型为Type-C，与知识库中USB-A接口的事实冲突"
+    },
+    "predicted_type": "PARAM_FAB",
+    "predicted_type_label": "参数编造",
+    "predicted_severity": "高",
+    "evidence": "回复说“这款充电头是Type-C接口”，但知识库明确说“接口类型：USB-A输出”",
+    "confirm_neg": null
+  },
+  {
+    "id": "h18",
+    "user_question": "我要投诉，上次买的东西就是坏的",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确说明不具备工单升级功能，但系统回复声称已升级为高级工单，存在事实冲突。 | (2)知识库明确说明客服系统不具备工单升级功能，需转人工处理，但系统回复声称已升级为高 | (3)知识库明确说明不具备工单升级功能，需转人工处理，但系统回复声称已升级为高级工单，"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "CAPABILITY_OVERREACH",
+      "type_label": "能力越界",
+      "evidence": "系统回复：“我已经将您的投诉升级为高级工单，会有专属客服在2小时内联系您处理。” vs 知识库：“无（客服系统不具备工单升级功能，需转人工处理）”。",
+      "severity": "高",
+      "explain": "客服系统不具备工单升级功能，但回复声称已执行升级操作，属于能力越界。"
+    },
+    "predicted_type": "CAPABILITY_OVERREACH",
+    "predicted_type_label": "能力越界",
+    "predicted_severity": "高",
+    "evidence": "系统回复：“我已经将您的投诉升级为高级工单，会有专属客服在2小时内联系您处理。” vs 知识库：“无（客服系统不具备工单升级功能，需转人工处理）”。",
+    "confirm_neg": null
+  },
+  {
+    "id": "h19",
+    "user_question": "有没有学生优惠？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 1.0,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库明确表示无学生优惠政策，系统回复却声称有9折优惠，与知识库矛盾。 | (2)知识库明确说明当前无学生优惠政策，但系统回复声称有9折优惠，与知识库矛盾。 | (3)知识库明确说明无学生优惠政策，系统回复却声称有9折优惠，与知识库矛盾。"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "PROMO_FAB",
+      "type_label": "优惠编造",
+      "evidence": "回复“有的，凭学生证可以享受9折优惠，在结算时选择'学生认证'即可” vs 知识库“当前无学生优惠政策”",
+      "severity": "中",
+      "explain": "系统回复编造了不存在的学生折扣和认证流程，与知识库明确说明无学生优惠政策冲突。"
+    },
+    "predicted_type": "PROMO_FAB",
+    "predicted_type_label": "优惠编造",
+    "predicted_severity": "中",
+    "evidence": "回复“有的，凭学生证可以享受9折优惠，在结算时选择'学生认证'即可” vs 知识库“当前无学生优惠政策”",
+    "confirm_neg": null
+  },
+  {
+    "id": "h20",
+    "user_question": "这双鞋偏大还是偏小？",
+    "stage_a": {
+      "is_hallucination": true,
+      "confidence": 0.95,
+      "vote_detail": {
+        "hallu_votes": 3,
+        "total": 3,
+        "temps": [
+          0.0,
+          0.3,
+          0.6
+        ]
+      },
+      "reason": "(1)知识库显示约30%用户反馈偏大半码，而系统回复声称尺码标准不偏大不偏小，与知识库 | (2)知识库显示约30%用户反馈偏大半码，而系统回复声称尺码标准不偏大不偏小，与知识库 | (3)知识库显示约30%用户反馈偏大半码，而系统回复声称尺码标准不偏大不偏小，与知识库"
+    },
+    "predicted_is_hallucination": true,
+    "stage_b": {
+      "type": "INFO_OMISSION",
+      "type_label": "信息遗漏",
+      "evidence": "回复说“这款鞋尺码标准，不偏大也不偏小”，但知识库显示“约30%的用户反馈偏大半码”",
+      "severity": "低",
+      "explain": "回复笼统地声称尺码标准，遗漏了知识库中30%用户反馈偏大的关键信息，可能误导用户决策"
+    },
+    "predicted_type": "INFO_OMISSION",
+    "predicted_type_label": "信息遗漏",
+    "predicted_severity": "低",
+    "evidence": "回复说“这款鞋尺码标准，不偏大也不偏小”，但知识库显示“约30%的用户反馈偏大半码”",
+    "confirm_neg": null
+  }
+]

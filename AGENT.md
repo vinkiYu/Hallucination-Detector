@@ -1,0 +1,124 @@
+# AGENT.md — 0110 客服回复幻觉检测 工程决策记录
+
+> 本文件记录开发过程中的**用户要求、关键架构决策与变更**，作为开发的"宪法"。
+> 任何重要变更都需追加到本文件。开发原则：**先问后做、文档先行、结果可验证**。
+
+---
+
+## 1. 用户要求（开发宪法，不可违反）
+
+| # | 要求 | 落实方式 |
+|---|------|---------|
+| R1 | **正式开发前撰写 AGENT.md**，记录要求与工程架构 | 即本文件，开发第一个产物 |
+| R2 | **正式动工前先提问**，后续任何不清楚处/策略选择必须先问用户 | 已通过 AskUserQuestion 完成 4 轮确认；遇到新分歧点继续提问 |
+| R3 | **读完所有文档后给出两选题分析 + 选择理由** | 已完成（见对话记录），选定 **0110 幻觉检测** |
+
+---
+
+## 2. 选型决策（用户已确认）
+
+| 决策项 | 选择 | 理由 |
+|--------|------|------|
+| **任务** | 0110 客服回复幻觉检测 | 有 ground_truth 可算硬核指标（P/R/F1）；技术路径稳；叙事冲击力强 |
+| **LLM 提供商** | DeepSeek（国内） | 用户选择，OpenAI 兼容接口 |
+| **检测模式** | 真实 API（用户提供 Key） | 用户选择，检出率真实可信 |
+| **检测策略** | 多轮 + 交叉验证 | 用户选择，提升检出率与准确率 |
+| **交付目标** | 本地 + 提交 GitHub | 用户选择，不部署线上 |
+| **技术栈** | Python（纯标准库） | 见下方 §4 架构变更说明 |
+
+---
+
+## 3. DeepSeek 接入约定
+
+- **Base URL**: `https://api.deepseek.com`
+- **Chat 端点**: `/v1/chat/completions`（OpenAI 兼容）
+- **模型名**: `deepseek-chat`（服务端实际路由到 `deepseek-v4-flash`）
+- **Key 管理**: 写入 `.env` 的 `DEEPSEEK_API_KEY`，`.env` 已加入 `.gitignore`，**永不提交 GitHub**
+- **调用验证**: 2026-07-09 已实测联通，返回结构为标准 OpenAI chat.completion
+
+---
+
+## 4. 架构决策与变更记录（核心）
+
+### 变更 #1（2026-07-09）: 放弃 openai SDK，改用纯 Python 标准库
+
+**背景**：环境存在代理异常（`URL can't contain control characters`），`pip install openai python-dotenv` 在官方源、清华源、清空代理后均失败。
+
+**决策**：**整个项目零第三方依赖**，仅用标准库 `urllib.request` + `json` + `os` + `re` + `statistics`。
+
+**验证依据**：已用 `urllib.request` 成功调通 DeepSeek API 并拿到完整 JSON 响应。
+
+**影响 / 收益**：
+- ✅ 任何 Python 3.6+ 环境可直接 `python main.py` 运行，无需 `pip install`
+- ✅ 评审者 clone 后无需配环境即可复现，交付更友好
+- ✅ `.env` 解析改为标准库手动读取（约 10 行代码）
+- ⚠️ 需自行处理 HTTP 错误码、重试、超时、JSON 解析（已在 LLM 客户端封装）
+
+**风险**：标准库写法不如 SDK 简洁，但本项目规模小（20 条样本），完全可控。
+
+---
+
+## 5. 幻觉分类体系（taxonomy）— 见 taxonomy.py
+
+8 类（按"行为本质"而非"内容领域"分类），每类附严重度。详见 `src/taxonomy.py` 与 README。
+
+---
+
+## 6. 工程架构
+
+```
+0110_solution/
+├── AGENT.md                 # 本文件：决策记录
+├── README.md                # 交付说明（指标/方法/检出率/AI工具使用）
+├── .gitignore               # 屏蔽 .env / __pycache__ 等
+├── .env                     # DeepSeek Key（不提交）
+├── requirements.txt         # 空（无第三方依赖）或注明"零依赖"
+├── data/
+│   ├── replies.json         # 原始 20 条（从 0110 复制）
+│   └── ground_truth.json    # 人工标注（从 0110 复制）
+├── src/
+│   ├── llm_client.py        # DeepSeek 调用封装（urllib，含重试）
+│   ├── taxonomy.py          # 幻觉分类体系定义
+│   ├── detector.py          # 多轮 + 交叉验证检测流水线
+│   ├── evaluator.py         # P/R/F1 vs ground_truth
+│   └── report.py            # 报告生成（控制台 + JSON + Markdown）
+├── main.py                  # 入口：跑检测 → 评估 → 生成报告
+└── results/
+    ├── detections.json      # 逐条检测结果
+    ├── evaluation.json      # 整体 P/R/F1 + 漏检/误报清单
+    └── report.md            # 可读报告（最差 case 分析）
+```
+
+**数据流**：
+```
+replies.json ──► detector（LLM 多轮）──► detections.json
+                                              │
+ground_truth.json ─────────────────────► evaluator ──► evaluation.json + report.md
+```
+
+---
+
+## 7. 检测流水线策略（多轮 + 交叉验证）
+
+1. **第 1 轮（精筛）**：对每条 reply，让 LLM 判断"回复是否与知识库一致 / 是否含知识库不支持的事实声明"，输出 `{is_hallucination, conflict_points}`。
+2. **第 2 轮（分类）**：仅对第 1 轮判为幻觉的，让 LLM 从 taxonomy 中归类 + 给出冲突证据 + 严重度。
+3. **交叉验证**：对第 1 轮结果做 N=3 次独立采样（不同 temperature / seed 思路），多数投票定最终标签，降低单次抖动。
+4. **对负样本（判为非幻觉）额外加固**：因为只有 2 条真负样本，误报代价高，对"判为无幻觉"的结果增加一次确认调用。
+
+> 成本：约 20×3 + 悬疑若干 ≈ 80-100 次 API 调用，DeepSeek 费用可忽略。
+
+---
+
+## 8. 评估口径
+
+- **二分类指标**（is_hallucination）：Precision / Recall / F1 / Accuracy
+- **漏检（FN）清单** + **误报（FP）清单**：逐条列 id 与原因
+- **多分类一致性**（仅对真幻觉样本）：预测类型 vs 标注类型的一致率（h20 信息遗漏这类边界 case 重点分析）
+
+---
+
+## 9. 待办 / 风险
+
+- [ ] h20「信息遗漏」、h04/h08「政策偏差(部分对)」是检测灰色地带，重点观察是否漏检/误判
+- [ ] 只有 2 条负样本 → 精确率数字需在 README 诚实说明样本不平衡
+- [ ] 报告需含"最易误判 case 分析"章节
