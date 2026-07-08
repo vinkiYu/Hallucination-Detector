@@ -1,26 +1,30 @@
 @echo off
+REM ============================================================
+REM  0110 Hallucination Detector - Windows Launcher
+REM  Double-click to run, or run from command line: start.bat
+REM ============================================================
+
 chcp 65001 >nul
-REM ============================================================
-REM  Windows 一键启动脚本
-REM  双击运行 或 在命令行执行 start.bat
-REM ============================================================
+REM Force Python to use UTF-8 for stdout/stdin (fixes Chinese garbled text)
+set PYTHONUTF8=1
+set PYTHONIOENCODING=utf-8
 
 echo.
 echo ============================================
-echo   0110 客服回复幻觉检测 - Windows 启动器
+echo   0110 Hallucination Detector - Launcher
 echo ============================================
 echo.
 
-REM 检查 python
+REM check python
 where python >nul 2>nul
 if errorlevel 1 (
-    echo [X] 未找到 python，请先安装 Python 3.6+
-    echo     下载: https://www.python.org/downloads/
+    echo [X] python not found. Please install Python 3.6+
+    echo     Download: https://www.python.org/downloads/
     pause
     exit /b 1
 )
 
-REM 转发给 run.py
+REM forward to run.py with all args
 python "%~dp0run.py" %*
 
 echo.

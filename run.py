@@ -17,6 +17,18 @@ import sys
 import shutil
 import subprocess
 
+# ---- Windows 控制台 UTF-8 设置（解决中文乱码，Linux/Mac 无害）----
+if sys.platform == "win32":
+    try:
+        os.system("chcp 65001 >nul 2>nul")
+    except Exception:
+        pass
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdin.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 ENV_EXAMPLE = os.path.join(BASE, ".env.example")
 ENV_FILE = os.path.join(BASE, ".env")
