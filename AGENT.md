@@ -196,3 +196,46 @@ ground_truth.json ────────────────────�
     ├── taxonomy.py / evaluator.py / report.py
     └── detector.py         # 改造：三模式 + case并发 + 投票并发
 ```
+
+---
+
+# 🔁 第三轮迭代（2026-07-09）：交互流程重构
+
+## 15. 变更 #5：交互流程重构（用户痛点）
+
+**痛点**：原 run.py 输入 Key 后立即开始检测，但用户此时还没提供要检测的数据文件，流程不完整。
+
+**新交互流程**（用户已确认顺序）：
+```
+1. 检查 Python 版本
+2. 数字菜单选择检测模式（rule/hybrid/llm）    ← 选模式在前
+3. 提供 JSON 文件
+   - replies.json  ：必需（用户选本地文件，或用自带默认）
+   - ground_truth.json：可选（有则算检出率，无则只检测）
+4. 输入 API Key（仅 llm/hybrid 需要；rule/demo 可跳过）
+5. 开始检测
+```
+
+**关键决策**（用户已确认）：
+| 决策点 | 选择 |
+|--------|------|
+| JSON 文件来源 | 用户选本地文件（支持用自己的数据），自带数据作默认 |
+| 文件需求 | replies 必需 + ground_truth 可选 |
+| 流程顺序 | Python → 选模式 → 选JSON → 输入Key → 检测 |
+| 模式选择 | 交互式数字菜单 |
+
+## 16. 变更 #6：支持自定义数据文件
+
+- `main.py` 新增 `--replies <path>` 和 `--ground-truth <path>` 参数
+- `run.py` 把用户选的文件路径透传给 main.py
+- ground_truth 缺失时：跳过 P/R/F1 计算，只输出检测结果（不报错）
+
+## 17. 项目结构（v3）
+
+```
+0110_solution/
+├── ...
+├── run.py                  # 重构：5步交互流程
+├── main.py                 # 改造：--replies/--ground-truth 参数 + gt可选
+└── ...
+```

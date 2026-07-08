@@ -35,8 +35,9 @@ def log(msg):
     print(msg, flush=True)
 
 
-def load(name):
-    with open(os.path.join(BASE, "data", name), encoding="utf-8") as f:
+def load_file(path):
+    """从指定路径加载 JSON 文件。"""
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -78,31 +79,49 @@ def run_demo():
     log(f"\n完整报告见: {os.path.join(results_dir, 'report.md')}")
 
 
-def run_detect(mode, votes):
-    """执行检测 + 评估 + 报告。"""
+def run_detect(mode, votes, replies_path=None, ground_truth_path=None, no_gt=False):
+    """执行检测 + 评估（gt可选）+ 报告。"""
     from detector import detect_all
     from evaluator import evaluate
     from report import print_console_summary, gen_markdown_report
 
-    cases = load("replies.json")
-    gt = load("ground_truth.json")
-    gt_map = {g["id"]: g for g in gt}
+    # 加载数据文件
+    if replies_path is None:
+        replies_path = os.path.join(BASE, "data", "replies.json")
+    cases = load_file(replies_path)
+
+    # ground_truth 可选：no_gt=True 表示用户主动跳过；否则按指定路径或默认路径加载
+    gt = None
+    gt_map = {}
+    if not no_gt:
+        if ground_truth_path is None:
+            default_gt = os.path.join(BASE, "data", "ground_truth.json")
+            if os.path.exists(default_gt):
+                ground_truth_path = default_gt
+        if ground_truth_path and os.path.exists(ground_truth_path):
+            gt = load_file(ground_truth_path)
+            gt_map = {g["id"]: g for g in gt}
 
     mode_label = {"rule": "纯规则", "llm": "纯LLM", "hybrid": "规则+LLM(混合)"}[mode]
     log("=" * 70)
     log(f"0110 客服回复幻觉检测")
     log(f"模式: {mode}（{mode_label}）")
+    log(f"数据: {replies_path}（{len(cases)} 条）")
+    if gt:
+        log(f"标注: {ground_truth_path}（{len(gt)} 条，将计算检出率）")
+    else:
+        log(f"标注: 未提供（仅检测，不计算检出率）")
     if mode != "rule":
         from llm_client import MODEL
         log(f"模型: DeepSeek ({MODEL}) | 策略: 多轮并发投票(并发度8)")
     log("=" * 70)
 
-    log(f"\n[1/3] 检测 {len(cases)} 条回复（模式={mode}）...")
+    has_gt = gt is not None
+    total_steps = 3 if has_gt else 2
+    log(f"\n[1/{total_steps}] 检测 {len(cases)} 条回复（模式={mode}）...")
     t0 = time.time()
-    completed = [0]
 
     def progress(i, total, cid):
-        completed[0] = i
         elapsed = time.time() - t0
         eta = elapsed / i * (total - i) if i else 0
         log(f"  ({i}/{total}) {cid}  已用 {elapsed:.0f}s, 剩余约 {eta:.0f}s")
@@ -128,18 +147,49 @@ def run_detect(mode, votes):
     save(det_path, detections)
     log(f"  -> 检测结果: {det_path}")
 
-    log("\n[2/3] 对比 ground_truth 计算检出率...")
-    eval_result = evaluate(detections, gt)
-    eval_path = os.path.join(results_dir, f"evaluation{suffix}.json")
-    save(eval_path, eval_result)
-    log(f"  -> 评估结果: {eval_path}")
-
-    log("\n[3/3] 生成报告...")
-    print_console_summary(detections, eval_result)
-    report_path = os.path.join(results_dir, f"report{suffix}.md")
-    gen_markdown_report(detections, eval_result, gt_map, report_path)
-    log(f"\n  -> Markdown 报告: {report_path}")
+    if has_gt:
+        log(f"\n[2/{total_steps}] 对比 ground_truth 计算检出率...")
+        eval_result = evaluate(detections, gt)
+        eval_path = os.path.join(results_dir, f"evaluation{suffix}.json")
+        save(eval_path, eval_result)
+        log(f"  -> 评估结果: {eval_path}")
+        log(f"\n[3/{total_steps}] 生成报告...")
+        print_console_summary(detections, eval_result)
+        report_path = os.path.join(results_dir, f"report{suffix}.md")
+        gen_markdown_report(detections, eval_result, gt_map, report_path)
+        log(f"\n  -> Markdown 报告: {report_path}")
+    else:
+        # 无 gt：只输出检测结果摘要，不算 P/R/F1
+        log(f"\n[2/{total_steps}] 生成检测结果摘要（无 ground_truth，跳过检出率计算）...")
+        _print_detection_only_summary(detections)
+        report_path = os.path.join(results_dir, f"detections{suffix}_summary.txt")
+        log(f"\n  -> 检测结果已保存: {det_path}")
     log(f"\n===== 完成（模式={mode}, 耗时={elapsed:.1f}s）=====")
+
+
+def _print_detection_only_summary(detections):
+    """无 ground_truth 时，只打印检测结果（不算指标）。"""
+    from taxonomy import TAXONOMY
+    print("\n" + "=" * 70)
+    print("检测结果（未提供 ground_truth，仅展示检测项，不计检出率）")
+    print("=" * 70)
+    print(f"{'ID':<8}{'是否幻觉':<10}{'类型':<14}{'严重度':<8}简述")
+    print("-" * 70)
+    type_dist = {}
+    for d in detections:
+        hallu = "是" if d["predicted_is_hallucination"] else "否"
+        tlabel = d.get("predicted_type_label", "—")[:12]
+        sev = d.get("predicted_severity", "—")
+        brief = d.get("user_question", "")[:22]
+        print(f"{d['id']:<8}{hallu:<10}{tlabel:<14}{sev:<8}{brief}")
+        if d["predicted_is_hallucination"]:
+            t = d.get("predicted_type", "UNKNOWN")
+            type_dist[t] = type_dist.get(t, 0) + 1
+    print("=" * 70)
+    hallu_n = sum(1 for d in detections if d["predicted_is_hallucination"])
+    print(f"共 {len(detections)} 条，其中判定为幻觉 {hallu_n} 条。")
+    if type_dist:
+        print("类型分布: " + ", ".join(f"{TAXONOMY.get(k,{}).get('label',k)}({v})" for k, v in type_dist.items()))
 
 
 def main():
@@ -147,26 +197,42 @@ def main():
         description="0110 客服回复幻觉检测",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="示例:\n"
-               "  python main.py                 # 默认 hybrid\n"
-               "  python main.py --mode rule     # 纯规则(秒级,免费)\n"
-               "  python main.py --mode llm      # 纯LLM(最准)\n"
-               "  python main.py --demo          # 看已有结果\n")
+               "  python main.py                          # 默认 hybrid\n"
+               "  python main.py --mode rule              # 纯规则(秒级,免费)\n"
+               "  python main.py --mode llm               # 纯LLM(最准)\n"
+               "  python main.py --demo                   # 看已有结果\n"
+               "  python main.py --replies my.json        # 用自己的数据\n"
+               "  python main.py --replies a.json --ground-truth b.json\n")
     parser.add_argument("--mode", choices=["rule", "llm", "hybrid"], default="hybrid",
                         help="检测模式: rule纯规则 / llm纯LLM / hybrid混合(默认)")
     parser.add_argument("--votes", type=int, default=3,
                         help="LLM 投票轮数(默认3)")
     parser.add_argument("--demo", action="store_true",
                         help="无需Key，直接展示已跑好的结果")
+    parser.add_argument("--replies", default=None,
+                        help="待检测的回复数据文件路径(默认 data/replies.json)")
+    parser.add_argument("--ground-truth", dest="ground_truth", default=None,
+                        help="人工标注文件路径(可选，有则计算检出率)")
+    parser.add_argument("--no-ground-truth", dest="no_gt", action="store_true",
+                        help="明确不使用 ground_truth（仅检测，不算检出率）")
     args = parser.parse_args()
 
     if args.demo:
         run_demo()
         return
 
+    # 校验 replies 文件
+    if args.replies and not os.path.exists(args.replies):
+        log(f"[!] 找不到文件: {args.replies}")
+        sys.exit(1)
+    if args.ground_truth and not os.path.exists(args.ground_truth):
+        log(f"[!] 找不到文件: {args.ground_truth}")
+        sys.exit(1)
+
     if not ensure_api_key(args.mode):
         sys.exit(1)
 
-    run_detect(args.mode, args.votes)
+    run_detect(args.mode, args.votes, args.replies, args.ground_truth, args.no_gt)
 
 
 if __name__ == "__main__":
