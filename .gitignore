@@ -5,6 +5,8 @@
 # Run artifacts (临时运行产物，不入库)
 run.log
 results/detections_partial.json
+# 忽略用户运行产生的结果目录(时间戳_模式)，但保留示例目录 example_run
+results/2026*/
 
 # Python
 __pycache__/

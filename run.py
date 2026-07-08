@@ -151,19 +151,28 @@ def ask_data_file(file_type, description, default_name):
     has_default = os.path.exists(default_path)
 
     required = (file_type == "replies")
-    banner(f"第 3 步：提供 {description}")
+    # 强调必需/可选
+    req_tag = "【必需】" if required else "【可选】"
+    banner(f"第 3 步：提供 {description} {req_tag}")
     print(f"  请提供 {file_type} 数据文件（JSON 格式）。")
+    if required:
+        print(f"  ⚠ 这是必需文件，必须提供才能检测。")
+    else:
+        print(f"  这是可选文件 —— 提供则计算检出率(P/R/F1)，不提供则仅输出检测结果。")
     if has_default:
         print(f"  - 直接回车：使用项目自带的 {default_path}")
         print(f"  - 或输入你自己的 JSON 文件路径（绝对或相对路径）")
     else:
-        print(f"  - 项目未自带 {default_name}，请输入 JSON 文件路径")
+        if required:
+            print(f"  - 项目未自带 {default_name}，必须输入 JSON 文件路径")
+        else:
+            print(f"  - 项目未自带 {default_name}，可输入路径或 skip 跳过")
     if not required:
         print(f"  - 输入 skip 跳过（跳过则不计算检出率，仅输出检测结果）")
 
     while True:
         hint = "回车=自带默认" if has_default else ("skip=跳过" if not required else "必填")
-        inp = input(f"\n  {description} 文件路径 [{hint}]: ").strip().strip('"').strip("'")
+        inp = input(f"\n  {description} {req_tag} 文件路径 [{hint}]: ").strip().strip('"').strip("'")
         # 空输入
         if inp == "":
             if has_default:

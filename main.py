@@ -62,21 +62,40 @@ def ensure_api_key(mode):
 
 
 def run_demo():
-    """无需 Key，直接展示已跑好的 results/。"""
-    results_dir = os.path.join(BASE, "results")
-    det_path = os.path.join(results_dir, "detections.json")
-    eval_path = os.path.join(results_dir, "evaluation.json")
+    """无需 Key，直接展示已跑好的结果。优先用入库的 example_run，否则用最新时间戳目录。"""
+    results_root = os.path.join(BASE, "results")
+    # 优先用 example_run（入库示例）；否则找最新的时间戳目录
+    latest = "example_run" if os.path.isdir(os.path.join(results_root, "example_run")) else None
+    if latest is None:
+        run_dirs = sorted([d for d in os.listdir(results_root)
+                           if os.path.isdir(os.path.join(results_root, d))
+                           and d[:8].isdigit()], reverse=True)
+        latest = run_dirs[0] if run_dirs else None
+    if latest is None:
+        log("[!] 未找到已有结果。请先运行 python run.py 生成结果。")
+        return
+    latest_dir = os.path.join(results_root, latest)
+    det_path = os.path.join(latest_dir, "detections", "detections.json")
+    eval_path = os.path.join(latest_dir, "evaluation", "evaluation.json")
     if not os.path.exists(det_path):
-        log("[!] 未找到已有结果，请先运行 python main.py --mode llm 生成结果。")
+        log(f"[!] 结果目录 {latest} 缺少检测结果。")
         return
     from report import print_console_summary
     detections = json.load(open(det_path, encoding="utf-8"))
-    eval_result = json.load(open(eval_path, encoding="utf-8"))
     log("=" * 70)
-    log("Demo 模式：展示已跑好的检测结果（无需 API Key）")
+    log(f"Demo 模式：展示已跑好的检测结果（无需 API Key）")
+    log(f"结果来源: results/{latest}")
     log("=" * 70)
-    print_console_summary(detections, eval_result)
-    log(f"\n完整报告见: {os.path.join(results_dir, 'report.md')}")
+    if os.path.exists(eval_path):
+        eval_result = json.load(open(eval_path, encoding="utf-8"))
+        print_console_summary(detections, eval_result)
+    else:
+        log(f"\n（该结果未提供 ground_truth，仅展示检测项）")
+        _print_detection_only_summary(detections)
+    rep_dir = os.path.join(latest_dir, "report")
+    report_files = os.listdir(rep_dir) if os.path.isdir(rep_dir) else []
+    if report_files:
+        log(f"\n完整报告见: {os.path.join(rep_dir, report_files[0])}")
 
 
 def run_detect(mode, votes, replies_path=None, ground_truth_path=None, no_gt=False):
@@ -138,33 +157,49 @@ def run_detect(mode, votes, replies_path=None, ground_truth_path=None, no_gt=Fal
     if mode != "rule":
         log(f"  来源分布: {src_count}")
 
-    # 后缀区分模式，避免覆盖默认 llm 结果
-    suffix = "" if mode == "llm" else f"_{mode}"
-    results_dir = os.path.join(BASE, "results")
-    os.makedirs(results_dir, exist_ok=True)
+    # ---- 输出目录：按运行时间分文件夹 + 文件类型子目录 ----
+    # 结构: results/{时间戳}_{mode}/ {detections,evaluation,report}/
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    run_dir_name = f"{timestamp}_{mode}"
+    run_dir = os.path.join(BASE, "results", run_dir_name)
+    det_dir = os.path.join(run_dir, "detections")
+    eval_dir = os.path.join(run_dir, "evaluation")
+    report_dir = os.path.join(run_dir, "report")
+    os.makedirs(det_dir, exist_ok=True)
+    os.makedirs(report_dir, exist_ok=True)
 
-    det_path = os.path.join(results_dir, f"detections{suffix}.json")
+    # 1) 检测结果（始终输出）
+    det_path = os.path.join(det_dir, "detections.json")
     save(det_path, detections)
-    log(f"  -> 检测结果: {det_path}")
 
     if has_gt:
+        # 2) 评估结果
         log(f"\n[2/{total_steps}] 对比 ground_truth 计算检出率...")
         eval_result = evaluate(detections, gt)
-        eval_path = os.path.join(results_dir, f"evaluation{suffix}.json")
+        os.makedirs(eval_dir, exist_ok=True)
+        eval_path = os.path.join(eval_dir, "evaluation.json")
         save(eval_path, eval_result)
         log(f"  -> 评估结果: {eval_path}")
+        # 3) 报告
         log(f"\n[3/{total_steps}] 生成报告...")
         print_console_summary(detections, eval_result)
-        report_path = os.path.join(results_dir, f"report{suffix}.md")
+        report_path = os.path.join(report_dir, "report.md")
         gen_markdown_report(detections, eval_result, gt_map, report_path)
-        log(f"\n  -> Markdown 报告: {report_path}")
     else:
         # 无 gt：只输出检测结果摘要，不算 P/R/F1
         log(f"\n[2/{total_steps}] 生成检测结果摘要（无 ground_truth，跳过检出率计算）...")
         _print_detection_only_summary(detections)
-        report_path = os.path.join(results_dir, f"detections{suffix}_summary.txt")
-        log(f"\n  -> 检测结果已保存: {det_path}")
-    log(f"\n===== 完成（模式={mode}, 耗时={elapsed:.1f}s）=====")
+        report_path = os.path.join(report_dir, "summary.txt")
+        _save_detection_only_report(detections, report_path)
+
+    log(f"\n  -> 结果目录: {run_dir}")
+    log(f"     ├─ detections/detections.json   （逐条检测结果）")
+    if has_gt:
+        log(f"     ├─ evaluation/evaluation.json  （检出率 P/R/F1）")
+        log(f"     └─ report/report.md            （完整报告）")
+    else:
+        log(f"     └─ report/summary.txt          （检测摘要）")
+    log(f"\n===== 完成（模式={mode}, 耗时={elapsed:.1f}s, 输出={run_dir_name}）=====")
 
 
 def _print_detection_only_summary(detections):
@@ -190,6 +225,30 @@ def _print_detection_only_summary(detections):
     print(f"共 {len(detections)} 条，其中判定为幻觉 {hallu_n} 条。")
     if type_dist:
         print("类型分布: " + ", ".join(f"{TAXONOMY.get(k,{}).get('label',k)}({v})" for k, v in type_dist.items()))
+
+
+def _save_detection_only_report(detections, path):
+    """无 ground_truth 时，把检测摘要存成文本文件。"""
+    from taxonomy import TAXONOMY
+    L = ["检测结果摘要（未提供 ground_truth，仅展示检测项，不计检出率）", "=" * 60]
+    L.append(f"{'ID':<8}{'是否幻觉':<10}{'类型':<14}{'严重度':<8}简述")
+    L.append("-" * 60)
+    type_dist = {}
+    for d in detections:
+        hallu = "是" if d["predicted_is_hallucination"] else "否"
+        tlabel = d.get("predicted_type_label", "—")[:12]
+        sev = d.get("predicted_severity", "—")
+        brief = d.get("user_question", "")[:22]
+        L.append(f"{d['id']:<8}{hallu:<10}{tlabel:<14}{sev:<8}{brief}")
+        if d["predicted_is_hallucination"]:
+            t = d.get("predicted_type", "UNKNOWN")
+            type_dist[t] = type_dist.get(t, 0) + 1
+    hallu_n = sum(1 for d in detections if d["predicted_is_hallucination"])
+    L.append(f"\n共 {len(detections)} 条，其中判定为幻觉 {hallu_n} 条。")
+    if type_dist:
+        L.append("类型分布: " + ", ".join(f"{TAXONOMY.get(k,{}).get('label',k)}({v})" for k, v in type_dist.items()))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(L))
 
 
 def main():

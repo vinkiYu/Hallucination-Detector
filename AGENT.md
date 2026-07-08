@@ -239,3 +239,41 @@ ground_truth.json ────────────────────�
 ├── main.py                 # 改造：--replies/--ground-truth 参数 + gt可选
 └── ...
 ```
+
+---
+
+# 🔁 第四轮迭代（2026-07-09）：输出目录整理 + 提示强化
+
+## 18. 变更 #7：输出结果目录重构（用户已确认方案）
+
+**旧结构**（扁平，多次运行会覆盖）：
+```
+results/
+├── detections.json
+├── detections_hybrid.json
+├── evaluation.json
+└── ...
+```
+
+**新结构**（按运行时间分文件夹 + 文件类型子目录，保留历史不覆盖）：
+```
+results/
+└── 20260709_153012_hybrid/      # {时间戳}_{模式}
+    ├── detections/
+    │   └── detections.json
+    ├── evaluation/
+    │   └── evaluation.json      # 无gt时此目录不存在
+    └── report/
+        └── report.md            # 无gt时为 summary.txt
+```
+
+**规则**：
+- 时间戳格式 `YYYYMMDD_HHMMSS`
+- 文件夹名 = `{时间戳}_{mode}`
+- 文件类型分三个子目录：detections / evaluation / report
+- 无 ground_truth 时：不创建 evaluation/ 目录，report/ 下放 summary.txt
+
+## 19. 变更 #8：强化 replies 必需 / ground_truth 可选 的提示
+
+- 第3步交互文案明确标注「必需」「可选」
+- run.py 和 main.py 的帮助文本同步强化

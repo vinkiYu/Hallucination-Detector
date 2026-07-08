@@ -201,8 +201,14 @@ h04/h07/h08 的主类型与标注不一致，均集中在 **`政策编造` ↔ `
 │   ├── detector.py          # 三模式检测（rule/llm/hybrid）+ 并发
 │   ├── evaluator.py         # P/R/F1 vs ground_truth
 │   └── report.py            # 报告生成（控制台 + JSON + Markdown）
-└── results/                 # 各模式结果（detections/evaluation/report + 模式后缀）
+└── results/                 # 运行结果（按时间戳分文件夹）
+    └── 20260709_153012_hybrid/   # {时间戳}_{模式}，保留历史不覆盖
+        ├── detections/detections.json   # 逐条检测结果（必需）
+        ├── evaluation/evaluation.json   # 检出率 P/R/F1（仅提供gt时）
+        └── report/report.md            # 完整报告（无gt时为 summary.txt）
 ```
+
+> 每次运行生成独立结果目录（`{YYYYMMDD_HHMMSS}_{mode}`），**多次运行互不覆盖**，按文件类型分 detections/evaluation/report 三个子目录。
 
 ---
 
@@ -245,10 +251,12 @@ python main.py --votes 5          # 自定义投票轮数
 ```
 
 ### 查看结果
-- 控制台实时输出逐条检测 + 整体指标
-- `results/report.md`：完整报告（hybrid 模式为 `report_hybrid.md`）
-- `results/detections.json`：逐条详细结果（含冲突证据/置信度/投票明细/来源 rule 或 llm）
-- `results/evaluation.json`：P/R/F1 + 漏检/误报清单
+每次运行的结果保存在 `results/{时间戳}_{模式}/` 下（互不覆盖）：
+- `detections/detections.json`：逐条详细结果（含冲突证据/置信度/投票明细/来源 rule 或 llm）
+- `evaluation/evaluation.json`：P/R/F1 + 漏检/误报清单（**仅当提供了 ground_truth**）
+- `report/report.md`：完整报告（未提供 ground_truth 时为 `summary.txt` 摘要）
+
+> `--demo` 会自动展示最新一次运行的结果。
 
 ---
 
