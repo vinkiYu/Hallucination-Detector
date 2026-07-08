@@ -19,7 +19,8 @@ def print_console_summary(detections, eval_result):
         hallu = "是" if d["predicted_is_hallucination"] else "否"
         tlabel = d.get("predicted_type_label", "—")[:12]
         sev = d.get("predicted_severity", "—")
-        conf = d.get("stage_a", {}).get("confidence", "—")
+        sa = d.get("stage_a") or {}
+        conf = sa.get("confidence", "—") if isinstance(sa, dict) else "—"
         brief = d["user_question"][:22]
         print(f"{d['id']:<6}{hallu:<10}{tlabel:<14}{sev:<8}{conf:<8}{brief}")
     print("=" * 80)

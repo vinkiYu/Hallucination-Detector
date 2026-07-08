@@ -90,7 +90,20 @@
 - **LLM**：DeepSeek（`deepseek-chat`，OpenAI 兼容接口）
 - **实现**：Python **纯标准库**（`urllib` + `json`），**零第三方依赖**
   - 原因见 `AGENT.md` 变更#1：目标环境 pip 因代理异常无法安装包，已验证 urllib 可直连 DeepSeek，故全程不依赖 `openai` SDK
-- **调用成本**：约 20 条 × (3 次投票 + 分类 + 确认) ≈ 90 次 API 调用，DeepSeek 费用可忽略
+- **并发**：`ThreadPoolExecutor`，case 间并发(8) + 单条内投票并发（实测 16× 提速，见 §4.3）
+- **调用成本**（hybrid 模式）：规则秒判 6 条 + LLM 处理 14 条 ≈ 50 次 API 调用，DeepSeek 费用可忽略
+
+### 3.4 三种检测模式
+
+| 模式 | 命令 | 耗时 | P | R | F1 | 适用场景 |
+|------|------|------|---|---|-----|---------|
+| `rule` | `--mode rule` | **0s** | 1.0 | 0.33 | 0.50 | 零 API 费用、秒级初筛 |
+| `hybrid` | `--mode hybrid`（默认）| **31s** | 0.947 | **1.0** | **0.973** | **推荐**，又快又准 |
+| `llm` | `--mode llm` | ~90s | 0.947 | 1.0 | 0.973 | 精度最高，不依赖规则 |
+
+**hybrid 模式工作原理**：规则引擎先秒判高置信 case（能力越界/参数冲突/政策冲突），未命中的交给 LLM 多轮投票兜底。本数据集规则覆盖 6 条且零误报，LLM 兜底 14 条，**精度与纯 LLM 完全一致，但快 3 倍**。
+
+> 规则引擎定义见 `src/rule_engine.py`，三类规则：R1 能力越界 / R2 参数冲突 / R3 否定冲突。
 
 ---
 
@@ -119,6 +132,21 @@
 ```
 
 完整逐条结果见 `results/report.md` 第 4 节。
+
+### 4.3 性能优化（v2）
+
+| 版本 | 模式 | 耗时 | 加速 |
+|------|------|------|------|
+| v1（初版） | 纯 LLM 串行 | ~500s（8-10分钟）| 1× |
+| v2 | 纯 LLM 并发 | ~90s | 5.5× |
+| v2 | **hybrid 并发** | **31s** | **16×** |
+
+**优化手段**（详见 `AGENT.md` §11）：
+1. case 间并发（并发度 8，DeepSeek 实测无限流）
+2. 单条内 Stage A 的 3 次投票并发（3 串行→1 次）
+3. 规则引擎预筛（hybrid 模式省掉 6 条的 LLM 调用）
+
+**精度零损失**：v1 与 v2 的 P/R/F1 完全一致。
 
 ---
 
@@ -154,62 +182,72 @@ h04/h07/h08 的主类型与标注不一致，均集中在 **`政策编造` ↔ `
 0110_solution/
 ├── AGENT.md                 # 工程决策记录（开发宪法）
 ├── README.md                # 本文件
-├── .env                     # DeepSeek Key（gitignore，不提交）
+├── .env.example             # Key 配置模板（入库）
+├── .env                     # 真实 Key（gitignore，不入库）
 ├── .gitignore
 ├── requirements.txt         # 空（零第三方依赖）
-├── main.py                  # 一键全量运行入口
-├── run_batch.py             # 分批运行 + finalize（推荐，抗超时）
+├── run.py                   # 【开箱即用】一键入口（自动检测+引导Key）
+├── start.bat / start.sh     # 【开箱即用】Win/Linux-Mac 启动脚本
+├── main.py                  # 主程序（--mode/--demo 参数）
+├── run_batch.py             # 分批运行（备用，抗超时/断点续跑）
 ├── test_smoke.py            # 3 条冒烟测试
 ├── data/
 │   ├── replies.json         # 原始 20 条回复
 │   └── ground_truth.json    # 人工标注
 ├── src/
-│   ├── llm_client.py        # DeepSeek 调用封装（urllib，含重试/超时）
+│   ├── llm_client.py        # DeepSeek 调用封装（urllib + 并发批量）
+│   ├── rule_engine.py       # 规则引擎（能力越界/参数冲突/政策冲突）
 │   ├── taxonomy.py          # 8 类幻觉分类体系
-│   ├── detector.py          # 多轮 + 交叉验证检测流水线
+│   ├── detector.py          # 三模式检测（rule/llm/hybrid）+ 并发
 │   ├── evaluator.py         # P/R/F1 vs ground_truth
 │   └── report.py            # 报告生成（控制台 + JSON + Markdown）
-└── results/
-    ├── detections.json      # 逐条检测结果（含证据/置信度/投票明细）
-    ├── evaluation.json      # P/R/F1 + 漏检/误报清单
-    └── report.md            # 完整 Markdown 报告
+└── results/                 # 各模式结果（detections/evaluation/report + 模式后缀）
 ```
 
 ---
 
-## 7. 快速开始
+## 7. 快速开始（开箱即用）
 
 ### 环境要求
 - Python 3.6+（**无需 pip install 任何包**，纯标准库）
 
-### 配置
-在项目根目录创建 `.env`：
-```
-DEEPSEEK_API_KEY=你的key
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
-```
+### 方式一：一键脚本（推荐，最省心）
 
-### 运行
+clone 后直接运行启动脚本，会自动检测环境、引导配置 Key：
 
-**方式一：一键全量**（约 8-10 分钟）
 ```bash
-python main.py
+# Windows：双击 start.bat 或命令行执行
+start.bat
+
+# Linux / Mac
+chmod +x start.sh && ./start.sh
 ```
 
-**方式二：分批运行**（推荐，抗超时、可断点续跑）
+或直接用 Python：
 ```bash
-python run_batch.py 0 5      # 第 1-5 条
-python run_batch.py 5 10     # 第 6-10 条
-python run_batch.py 10 15
-python run_batch.py 15 20
-python run_batch.py finalize # 合并 + 评估 + 生成报告
+python run.py                 # 默认 hybrid 模式
+python run.py --mode rule     # 纯规则（无需 Key，秒级）
+python run.py --demo          # 无需 Key，直接看已有结果
+```
+
+**首次运行**会交互式引导你配置 DeepSeek API Key（自动写入 `.env`，已加入 `.gitignore` 不会上传）。Key 获取：https://platform.deepseek.com/ → API Keys。
+
+### 方式二：手动配置后运行
+
+1. 复制 `.env.example` 为 `.env`，填入你的 Key
+2. 运行：
+```bash
+python main.py                    # 默认 hybrid
+python main.py --mode llm         # 纯 LLM（精度最高）
+python main.py --mode rule        # 纯规则（秒级，免费）
+python main.py --demo             # 看已有结果，无需 Key
+python main.py --votes 5          # 自定义投票轮数
 ```
 
 ### 查看结果
 - 控制台实时输出逐条检测 + 整体指标
-- `results/report.md`：完整报告
-- `results/detections.json`：逐条详细结果（含冲突证据）
+- `results/report.md`：完整报告（hybrid 模式为 `report_hybrid.md`）
+- `results/detections.json`：逐条详细结果（含冲突证据/置信度/投票明细/来源 rule 或 llm）
 - `results/evaluation.json`：P/R/F1 + 漏检/误报清单
 
 ---
@@ -223,9 +261,11 @@ python run_batch.py finalize # 合并 + 评估 + 生成报告
 | **任务分析** | 读完全部 5 个数据文件，分析两道选题的可行性与风险，给出选型建议（见对话） |
 | **架构设计** | 制定三阶段检测流水线 + 多轮投票 + 非幻觉二次确认的策略 |
 | **分类体系** | 从 20 条标注数据中归纳出 8 类幻觉，并建立与标注类型的映射 |
-| **代码实现** | 编写全部源码（LLM 客户端/检测器/评估器/报告/主入口） |
+| **代码实现** | 编写全部源码（LLM 客户端/规则引擎/检测器/评估器/报告/入口脚本） |
 | **Prompt 工程** | 设计 Stage A 精筛 / Stage B 分类 / 二次确认 三个 prompt |
-| **调试验证** | 处理环境代理异常→改用纯标准库；解决后台运行卡顿→改分批策略 |
+| **性能优化** | 实测 DeepSeek 并发能力（6× 加速），重构为 case 间并发 + 投票并发，500s→31s |
+| **多模式架构** | 设计规则引擎（3 类规则）+ hybrid 混合调度，精度无损提速 |
+| **调试验证** | 处理环境代理异常→纯标准库；解决后台卡顿→分批；修复规则误报(h12) |
 | **报告撰写** | 基于真实检测结果生成评估报告与误判分析 |
 
 **人工把关点**：选型决策、架构方向、分类体系设计、误判分析的结论均经人工确认；所有结果可复现（`python main.py` 重跑即可）。

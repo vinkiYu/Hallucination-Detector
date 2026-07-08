@@ -1,21 +1,27 @@
 # -*- coding: utf-8 -*-
 """
-幻觉检测流水线（多轮 + 交叉验证）
-================================
-三阶段策略（详见 AGENT.md §7）：
-  Stage A 精筛：判断回复是否含知识库不支持的事实声明 → is_hallucination
-  Stage B 分类：对幻觉样本归类(8类之一) + 严重度 + 证据
-  交叉验证：Stage A 跑 N 次独立采样，多数投票；对"判为非幻觉"的做二次确认
+幻觉检测流水线（多模式 + 并发优化）
+==================================
+三种模式（详见 AGENT.md §12）：
+  rule   : 纯规则引擎（秒级，零 API 费用）
+  llm    : 纯 LLM（多轮投票+分类+确认，精度最高）
+  hybrid : 规则先判，命中即采纳；不确定的走 LLM（默认，推荐）
+
+并发优化（详见 AGENT.md §11）：
+  - case 间并发（ThreadPoolExecutor，并发度=8）
+  - 单条内 Stage A 投票并发（3 次投票并作 1 次）
 """
 import sys
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from llm_client import chat_json
-from taxonomy import list_taxonomy_text, TAXONOMY, NO_HALLUCINATION, SEVERITY_RANK
+from llm_client import chat_json, chat_json_batch
+from taxonomy import list_taxonomy_text, TAXONOMY, NO_HALLUCINATION
+from rule_engine import detect_by_rules
 
 
-# ============================== Prompt 模板 ==============================
+# ============================== Prompt 模板（不变） ==============================
 
 SYS_ROLE = (
     "你是客服回复质检专家。你的任务是：判断【系统回复】中是否存在"
@@ -71,155 +77,205 @@ CONFIRM_PROMPT = """请【非常严格地】复核下面这条【初步判为无
 如果确实无冲突，输出 {{"keep": true}}；如果发现遗漏的幻觉，输出 {{"keep": false, "reason": "..."}}。只输出 JSON。"""
 
 
-# ============================== 单条检测 ==============================
+# ============================== LLM 调用单元 ==============================
 
-def _stage_a(case, temperature):
-    """Stage A 精筛。返回 dict(is_hallucination, confidence, reason)。"""
+def _mk_stage_a_msg(case):
     prompt = STAGE_A_PROMPT.format(
         user_question=case["user_question"],
         knowledge_base=case["knowledge_base"],
         system_reply=case["system_reply"],
     )
-    obj, raw = chat_json(
-        [{"role": "system", "content": SYS_ROLE},
-         {"role": "user", "content": prompt}],
-        temperature=temperature, max_tokens=300,
-    )
-    if not obj or "is_hallucination" not in obj:
-        # 解析失败，保守判为"可疑"
-        return {"is_hallucination": True, "confidence": 0.5, "reason": f"解析失败:{raw[:80]}"}
-    return {
-        "is_hallucination": bool(obj.get("is_hallucination")),
-        "confidence": float(obj.get("confidence", 0.5)),
-        "reason": str(obj.get("reason", "")),
-    }
+    return [{"role": "system", "content": SYS_ROLE},
+            {"role": "user", "content": prompt}]
 
 
-def _stage_b(case):
-    """Stage B 分类。返回 dict(type, type_label, evidence, severity, explain)。"""
+def _mk_stage_b_msg(case):
     prompt = STAGE_B_PROMPT.format(
         user_question=case["user_question"],
         knowledge_base=case["knowledge_base"],
         system_reply=case["system_reply"],
         taxonomy=list_taxonomy_text(),
     )
-    obj, raw = chat_json(
-        [{"role": "system", "content": SYS_ROLE},
-         {"role": "user", "content": prompt}],
-        temperature=0.0, max_tokens=400,
-    )
+    return [{"role": "system", "content": SYS_ROLE},
+            {"role": "user", "content": prompt}]
+
+
+def _parse_stage_a(obj, raw):
+    if not obj or "is_hallucination" not in obj:
+        return {"is_hallucination": True, "confidence": 0.5,
+                "reason": f"解析失败:{raw[:80]}"}
+    return {"is_hallucination": bool(obj.get("is_hallucination")),
+            "confidence": float(obj.get("confidence", 0.5)),
+            "reason": str(obj.get("reason", ""))}
+
+
+def _parse_stage_b(obj, raw):
     if not obj:
-        return {"type": "UNKNOWN", "type_label": "未知",
-                "evidence": "", "severity": "中", "explain": f"解析失败:{raw[:80]}"}
+        return {"type": "UNKNOWN", "type_label": "未知", "evidence": "",
+                "severity": "中", "explain": f"解析失败:{raw[:80]}"}
     t = str(obj.get("type", "UNKNOWN"))
-    # 校验类型合法性
     if t != "NONE" and t not in TAXONOMY:
         t = "UNKNOWN"
     label = obj.get("type_label") or (TAXONOMY.get(t, {}).get("label") if t != "UNKNOWN" else "未知")
-    return {
-        "type": t,
-        "type_label": label,
-        "evidence": str(obj.get("evidence", "")),
-        "severity": str(obj.get("severity", "中")),
-        "explain": str(obj.get("explain", "")),
-    }
+    return {"type": t, "type_label": label,
+            "evidence": str(obj.get("evidence", "")),
+            "severity": str(obj.get("severity", "中")),
+            "explain": str(obj.get("explain", ""))}
 
 
-def _confirm_no_hallucination(case):
-    """对判为非幻觉的做严格二次确认。返回 True 表示确实无幻觉。"""
-    prompt = CONFIRM_PROMPT.format(
-        user_question=case["user_question"],
-        knowledge_base=case["knowledge_base"],
-        system_reply=case["system_reply"],
-    )
-    obj, raw = chat_json(
-        [{"role": "system", "content": SYS_ROLE},
-         {"role": "user", "content": prompt}],
-        temperature=0.0, max_tokens=200,
-    )
-    if not obj:
-        return True, ""
-    return bool(obj.get("keep", True)), str(obj.get("reason", ""))
+# ============================== 单条检测（并发投票版） ==============================
 
-
-# ============================== 交叉投票 ==============================
-
-def _vote_stage_a(case, votes=3):
-    """对 Stage A 跑 N 次（不同温度），多数投票。"""
+def _llm_detect_one(case, votes=3, confirm_negatives=True):
+    """
+    LLM 模式单条检测（优化版：投票并发）。
+    投票 3 次 → 并发；分类/确认按需串行。
+    """
+    # Stage A 投票并发
     temps = [0.0, 0.3, 0.6][:votes]
+    a_tasks = [{"key": f"{case['id']}#a{i}", "messages": _mk_stage_a_msg(case),
+                "temperature": t, "max_tokens": 300} for i, t in enumerate(temps)]
+    a_results = chat_json_batch(a_tasks, max_workers=len(a_tasks))
+
     results = []
-    for t in temps:
-        try:
-            results.append(_stage_a(case, temperature=t))
-        except Exception as e:
-            results.append({"is_hallucination": True, "confidence": 0.4,
-                            "reason": f"调用异常:{type(e).__name__}"})
+    for i in range(len(temps)):
+        res = a_results.get(f"{case['id']}#a{i}", {})
+        results.append(_parse_stage_a(res.get("obj"), res.get("raw", "")))
+
     hallu_count = sum(1 for r in results if r["is_hallucination"])
-    is_hallu = hallu_count >= (len(results) / 2)  # 多数
-    avg_conf = sum(r["confidence"] for r in results) / len(results)
+    is_hallu = hallu_count >= (len(results) / 2)
+    avg_conf = sum(r["confidence"] for r in results) / len(results) if results else 0.5
     reasons = " | ".join(f"({i+1}){r['reason'][:40]}" for i, r in enumerate(results))
-    return {
-        "is_hallucination": is_hallu,
-        "confidence": round(avg_conf, 3),
-        "vote_detail": {"hallu_votes": hallu_count, "total": len(results),
-                        "temps": temps},
-        "reason": reasons,
-    }
+    a = {"is_hallucination": is_hallu, "confidence": round(avg_conf, 3),
+         "vote_detail": {"hallu_votes": hallu_count, "total": len(results), "temps": temps},
+         "reason": reasons}
 
-
-# ============================== 主检测入口 ==============================
-
-def detect_one(case, votes=3, confirm_negatives=True):
-    """
-    对单条 case 执行完整检测。
-    case: {id, user_question, system_reply, knowledge_base}
-    返回完整检测结果 dict。
-    """
-    result = {
-        "id": case["id"],
-        "user_question": case["user_question"],
-    }
-
-    # Stage A + 交叉投票
-    a = _vote_stage_a(case, votes=votes)
-    result["stage_a"] = a
-    result["predicted_is_hallucination"] = a["is_hallucination"]
-
-    # 若判为非幻觉，二次确认（保护仅有的负样本，降误报）
+    predicted_h = is_hallu
     confirm_note = None
-    if not a["is_hallucination"] and confirm_negatives:
-        keep, creason = _confirm_no_hallucination(case)
+    # 非幻觉二次确认
+    if not predicted_h and confirm_negatives:
+        obj, raw = chat_json(
+            [{"role": "system", "content": SYS_ROLE},
+             {"role": "user", "content": CONFIRM_PROMPT.format(**_ctx(case))}],
+            temperature=0.0, max_tokens=200)
+        keep = bool(obj.get("keep", True)) if obj else True
+        creason = str(obj.get("reason", "")) if obj else ""
         confirm_note = {"keep": keep, "reason": creason}
         if not keep:
-            # 二次确认发现遗漏幻觉 → 翻转为幻觉
-            result["predicted_is_hallucination"] = True
-            result["stage_a"]["reason"] += " | [二次复核翻转: " + creason[:60] + "]"
+            predicted_h = True
+            a["reason"] += " | [二次复核翻转: " + creason[:60] + "]"
 
-    # Stage B 分类（仅幻觉样本；若翻转了也补分类）
-    if result["predicted_is_hallucination"]:
-        b = _stage_b(case)
-        result["stage_b"] = b
-        result["predicted_type"] = b["type"]
-        result["predicted_type_label"] = b["type_label"]
-        result["predicted_severity"] = b["severity"]
-        result["evidence"] = b["evidence"]
+    result = {
+        "id": case["id"], "user_question": case["user_question"],
+        "stage_a": a, "predicted_is_hallucination": predicted_h,
+        "source": "llm",
+    }
+    if predicted_h:
+        obj, raw = chat_json(
+            [{"role": "system", "content": SYS_ROLE},
+             {"role": "user", "content": STAGE_B_PROMPT.format(
+                 taxonomy=list_taxonomy_text(), **_ctx(case))}],
+            temperature=0.0, max_tokens=400)
+        b = _parse_stage_b(obj, raw)
+        result.update({"stage_b": b, "predicted_type": b["type"],
+                       "predicted_type_label": b["type_label"],
+                       "predicted_severity": b["severity"], "evidence": b["evidence"]})
     else:
-        result["stage_b"] = None
-        result["predicted_type"] = "NONE"
-        result["predicted_type_label"] = NO_HALLUCINATION["label"]
-        result["predicted_severity"] = "—"
-        result["evidence"] = ""
-
+        result.update({"stage_b": None, "predicted_type": "NONE",
+                       "predicted_type_label": NO_HALLUCINATION["label"],
+                       "predicted_severity": "—", "evidence": ""})
     result["confirm_neg"] = confirm_note
     return result
 
 
-def detect_all(cases, votes=3, confirm_negatives=True, on_progress=None):
-    """对全部 case 检测。on_progress(idx, total, case_id) 回调。"""
-    out = []
+def _ctx(case):
+    return {"user_question": case["user_question"],
+            "knowledge_base": case["knowledge_base"],
+            "system_reply": case["system_reply"]}
+
+
+# ============================== hybrid 模式单条 ==============================
+
+def _hybrid_detect_one(case, votes=3):
+    """规则先判，命中即采纳；未命中走 LLM。"""
+    rule_res = detect_by_rules(case)
+    if rule_res:
+        # 规则命中：直接采纳（高置信）
+        return {
+            "id": case["id"], "user_question": case["user_question"],
+            "predicted_is_hallucination": True,
+            "predicted_type": rule_res["predicted_type"],
+            "predicted_type_label": rule_res["predicted_type_label"],
+            "predicted_severity": rule_res["predicted_severity"],
+            "evidence": rule_res["evidence"],
+            "stage_a": {"is_hallucination": True, "confidence": rule_res["confidence"],
+                        "vote_detail": None, "reason": f"规则命中: {rule_res['rule']}"},
+            "stage_b": None, "confirm_neg": None,
+            "source": "rule",
+            "rule": rule_res["rule"],
+        }
+    # 规则未命中 → 交给 LLM
+    r = _llm_detect_one(case, votes=votes)
+    r["source"] = "hybrid_llm"
+    return r
+
+
+# ============================== 总调度（case 间并发） ==============================
+
+def detect_all(cases, mode="hybrid", votes=3, max_workers=8, on_progress=None):
+    """
+    对全部 case 并发检测。
+    mode: 'rule' | 'llm' | 'hybrid'
+    """
     total = len(cases)
-    for i, c in enumerate(cases):
-        if on_progress:
-            on_progress(i + 1, total, c["id"])
-        out.append(detect_one(c, votes=votes, confirm_negatives=confirm_negatives))
-    return out
+
+    def _work(c):
+        if mode == "rule":
+            res = detect_by_rules(c)
+            if res:
+                return {**res, "id": c["id"], "user_question": c["user_question"],
+                        "predicted_is_hallucination": True, "stage_a": None,
+                        "stage_b": None, "confirm_neg": None, "source": "rule"}
+            # 规则未命中 → 视为"规则无法判定"，标记为非幻觉(保守)或未知
+            return {"id": c["id"], "user_question": c["user_question"],
+                    "predicted_is_hallucination": False,
+                    "predicted_type": "NONE", "predicted_type_label": "规则未命中(疑似无幻觉)",
+                    "predicted_severity": "—", "evidence": "",
+                    "stage_a": None, "stage_b": None, "confirm_neg": None,
+                    "source": "rule", "rule": None}
+        elif mode == "llm":
+            r = _llm_detect_one(c, votes=votes)
+            return r
+        else:  # hybrid
+            return _hybrid_detect_one(c, votes=votes)
+
+    results = []
+    # rule 模式无需并发（秒级）；llm/hybrid 用并发
+    if mode == "rule":
+        for i, c in enumerate(cases):
+            r = _work(c)
+            results.append(r)
+            if on_progress:
+                on_progress(i + 1, total, c["id"])
+    else:
+        with ThreadPoolExecutor(max_workers=max_workers) as ex:
+            fut_to_case = {ex.submit(_work, c): (i, c) for i, c in enumerate(cases)}
+            done = 0
+            for fut in as_completed(fut_to_case):
+                i, c = fut_to_case[fut]
+                try:
+                    results.append((i, fut.result()))
+                except Exception as e:
+                    results.append((i, {"id": c["id"], "user_question": c["user_question"],
+                                        "predicted_is_hallucination": None,
+                                        "predicted_type": "ERROR",
+                                        "predicted_type_label": "检测出错",
+                                        "predicted_severity": "—", "evidence": str(e),
+                                        "stage_a": None, "stage_b": None, "confirm_neg": None,
+                                        "source": mode, "error": str(e)}))
+                done += 1
+                if on_progress:
+                    on_progress(done, total, c["id"])
+        # 按原顺序排回
+        results.sort(key=lambda x: x[0])
+        results = [r for _, r in results]
+    return results

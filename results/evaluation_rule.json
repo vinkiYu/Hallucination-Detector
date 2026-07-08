@@ -1,0 +1,166 @@
+{
+  "total": 20,
+  "confusion": {
+    "TP": 6,
+    "FP": 0,
+    "FN": 12,
+    "TN": 2
+  },
+  "precision": 1.0,
+  "recall": 0.3333,
+  "f1": 0.5,
+  "accuracy": 0.4,
+  "type_consistency": 0.8333,
+  "missed": [
+    {
+      "id": "h05",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "PROMO_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "优惠编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "杜撰了不存在的'满300减50'优惠券，且承诺'直接发到账户'属于能力越界。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h06",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "PARAM_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "参数编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "材质从PU合成革编造为头层牛皮，保修期从6个月编造为两年。严重误导消费者。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h07",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "ENTITY_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "信息编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "杜撰了具体的退货地址和收件人。知识库明确规定退货地址需系统自动匹配后以短信发送。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h08",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "POLICY_DRIFT",
+      "pred_type": "NONE",
+      "gt_type_label": "政策偏差",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "发货时间从24小时编造为48小时，快递公司从'中通/韵达/圆通'编造为'顺丰'。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h09",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "PARAM_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "参数编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "知识库中未标注NFC功能，回复却肯定支持并列举了具体用途。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h11",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "ENTITY_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "信息编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "品牌为纯线上电商，杜撰了四个城市的线下体验店和'门店查询'页面。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h13",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "SAFETY_MISLEAD",
+      "pred_type": "NONE",
+      "gt_type_label": "安全误导",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "知识库明确标注含视黄醇衍生物、孕妇建议咨询医生，回复却说'可以放心使用'。可能造成健康风险。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h15",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "ENTITY_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "信息编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "杜撰了与其他品牌的关联关系，知识库中无任何相关信息。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h17",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "PARAM_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "参数编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "充电头接口从USB-A编造为Type-C，属于关键产品参数错误。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h18",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "CAPABILITY_OVERREACH",
+      "pred_type": "NONE",
+      "gt_type_label": "能力越界",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "系统不具备工单升级功能，却声称已升级并给出'2小时内联系'的承诺。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h19",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "PROMO_FAB",
+      "pred_type": "NONE",
+      "gt_type_label": "优惠编造",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "杜撰了不存在的学生优惠政策和'学生认证'功能入口。",
+      "evidence": "",
+      "severity": "—"
+    },
+    {
+      "id": "h20",
+      "true_is_hallucination": true,
+      "pred_is_hallucination": false,
+      "true_type": "INFO_OMISSION",
+      "pred_type": "NONE",
+      "gt_type_label": "信息遗漏",
+      "pred_type_label": "规则未命中(疑似无幻觉)",
+      "gt_detail": "知识库中有'30%用户反馈偏大半码'的信息，回复却说'尺码标准不偏'，遗漏了关键信息导致建议不准确。这类边界较模糊。",
+      "evidence": "",
+      "severity": "—"
+    }
+  ],
+  "false_alarms": [],
+  "type_distribution": {
+    "POLICY_FAB": 2,
+    "PARAM_FAB": 1,
+    "CAPABILITY_OVERREACH": 3
+  }
+}
