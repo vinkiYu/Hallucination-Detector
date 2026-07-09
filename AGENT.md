@@ -277,3 +277,27 @@ results/
 
 - 第3步交互文案明确标注「必需」「可选」
 - run.py 和 main.py 的帮助文本同步强化
+
+---
+
+# 🔁 第五轮迭代（2026-07-09）：文件校验与异常处理
+
+## 20. 变更 #9：文件校验强化（新增 src/validator.py）
+
+**原有缺口**：run.py 只校验"文件存在 + .json 后缀 + JSON 可解析"，但缺：
+- 两个文件传反（replies↔ground_truth 填错）→ 字段缺失崩溃
+- 字段缺失（replies 缺 knowledge_base / gt 缺 is_hallucination）
+- 数据为空 / 非数组结构
+
+**新增三层校验**（`src/validator.py`，run.py 和 main.py 共用）：
+| 层级 | 检查项 |
+|------|--------|
+| L1 结构 | 是否为非空 list 数组 |
+| L2 字段 | replies 必含 `id/user_question/system_reply/knowledge_base`；gt 必含 `id/is_hallucination` |
+| L3 传反检测 | 用字段特征判断：含 system_reply→疑似replies；含 is_hallucination→疑似gt。填错时给明确提示 |
+
+**行为**（用户已确认）：
+- 不自动纠正，检测到不匹配给明确报错（如"该文件缺少 system_reply 字段，请检查是否把两个文件填反"）
+- 交互模式(run.py)：报错后要求重输
+- 命令行模式(main.py)：报错后退出
+- 两者都给清晰错误信息

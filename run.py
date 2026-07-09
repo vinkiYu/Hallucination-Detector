@@ -192,19 +192,19 @@ def ask_data_file(file_type, description, default_name):
         if not os.path.exists(inp):
             print(f"  [!] 找不到文件: {inp}，请重新输入。")
             continue
-        if not inp.lower().endswith(".json"):
-            print(f"  [!] 文件应为 .json 格式，请检查。")
-            continue
-        # 校验 JSON 可读
+        # 用 validator 做结构/字段/传反校验
         try:
-            import json
-            with open(inp, encoding="utf-8") as f:
-                json.load(f)
-        except Exception as e:
-            print(f"  [!] JSON 文件解析失败: {e}，请检查文件内容。")
+            sys.path.insert(0, os.path.join(BASE, "src"))
+            from validator import validate_file, ValidationError
+            data, warning = validate_file(inp, file_type)
+            if warning:
+                print(f"  {warning}")
+            print(f"  [✓] 已选择: {inp}（{len(data)} 条）")
+            return inp
+        except ValidationError as e:
+            print(f"  [!] 校验失败: {e}")
+            print(f"      请重新输入正确的 {description} 文件路径。")
             continue
-        print(f"  [✓] 已选择: {inp}")
-        return inp
 
 
 def ensure_key_for_mode(mode):

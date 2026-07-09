@@ -280,13 +280,27 @@ def main():
         run_demo()
         return
 
-    # 校验 replies 文件
-    if args.replies and not os.path.exists(args.replies):
-        log(f"[!] 找不到文件: {args.replies}")
+    # 校验数据文件（结构+字段+传反）
+    from validator import validate_file, ValidationError
+    replies_to_check = args.replies
+    if replies_to_check is None:
+        replies_to_check = os.path.join(BASE, "data", "replies.json")
+    try:
+        _, rwarn = validate_file(replies_to_check, "replies")
+        if rwarn:
+            log(rwarn)
+    except ValidationError as e:
+        log(f"[!] replies 文件校验失败: {e}")
         sys.exit(1)
-    if args.ground_truth and not os.path.exists(args.ground_truth):
-        log(f"[!] 找不到文件: {args.ground_truth}")
-        sys.exit(1)
+
+    if args.ground_truth and not args.no_gt:
+        try:
+            _, gwarn = validate_file(args.ground_truth, "ground_truth")
+            if gwarn:
+                log(gwarn)
+        except ValidationError as e:
+            log(f"[!] ground_truth 文件校验失败: {e}")
+            sys.exit(1)
 
     if not ensure_api_key(args.mode):
         sys.exit(1)
