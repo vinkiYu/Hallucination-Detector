@@ -14,8 +14,16 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
-def _load_env(env_path=".env"):
-    """手动读取 .env（替代 python-dotenv）。支持简单 KEY=VALUE。"""
+# 项目根目录 = llm_client.py 所在 src/ 的上一级（不依赖 CWD）
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_env(env_path=None):
+    """手动读取 .env（替代 python-dotenv）。支持简单 KEY=VALUE。
+    env_path 默认为项目根目录下的 .env，不依赖当前工作目录。
+    """
+    if env_path is None:
+        env_path = os.path.join(_PROJECT_ROOT, ".env")
     if not os.path.exists(env_path):
         return
     with open(env_path, "r", encoding="utf-8") as f:
